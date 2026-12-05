@@ -1,0 +1,40 @@
+{
+  "name": "hotel-pms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Enterprise Multi-Hotel PMS Monorepo (Database-per-Tenant, LatAm Gateways, SUNAT UBL 2.1, AI Ecosystem)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:backend": "pnpm --filter @hotel-pms/backend dev",
+    "start:backend": "pnpm --filter @hotel-pms/backend start:prod",
+    "dev:central": "pnpm --filter @hotel-pms/frontend dev",
+    "start:central": "pnpm --filter @hotel-pms/frontend start",
+    "dev:frontend": "pnpm --filter @hotel-pms/frontend dev",
+    "start:frontend": "pnpm --filter @hotel-pms/frontend start",
+    "dev:all": "pnpm --parallel --filter @hotel-pms/backend --filter @hotel-pms/frontend dev",
+    "build:all": "pnpm --filter @hotel-pms/database run build && pnpm --filter @hotel-pms/backend run build && pnpm --filter @hotel-pms/frontend run build",
+    "start:all": "powershell -ExecutionPolicy Bypass -File ./start-all.ps1",
+    "stop:all": "powershell -ExecutionPolicy Bypass -File ./stop-all.ps1",
+    "build": "pnpm -r run build",
+    "start": "pnpm --parallel run start",
+    "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test",
+    "db:migrate:all": "pnpm --filter @hotel-pms/database run db:migrate:all",
+    "db:seed": "pnpm --filter @hotel-pms/database run db:seed",
+    "clean": "pnpm -r exec rimraf dist .next node_modules"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@9.12.3",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

@@ -1,0 +1,252 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 36 33% 97%;
+    --foreground: 218 32% 13%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 32% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 32% 13%;
+    --primary: 213 52% 22%;
+    --primary-foreground: 36 33% 97%;
+    --secondary: 36 24% 93%;
+    --secondary-foreground: 218 32% 15%;
+    --muted: 36 22% 93%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 36 28% 92%;
+    --accent-foreground: 218 32% 13%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 34 22% 88%;
+    --input: 34 20% 86%;
+    --ring: 38 78% 48%;
+    --radius: 0.75rem;
+
+    /* Andean Atelier Boutique Accents (Champagne Gold / Night Sapphire) */
+    --gold: 38 78% 48%;
+    --gold-foreground: 45 100% 96%;
+    --gold-muted: 40 55% 92%;
+
+    --sidebar: 216 38% 12%;
+    --sidebar-foreground: 38 28% 94%;
+    --sidebar-muted: 215 18% 66%;
+    --sidebar-border: 216 28% 20%;
+    --sidebar-accent: 216 32% 18%;
+    --sidebar-active: 38 82% 55%;
+    --header: 36 33% 98%;
+    --header-border: 34 22% 88%;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 222 30% 9%;
+    --foreground: 38 25% 94%;
+    --card: 222 26% 12.5%;
+    --card-foreground: 38 25% 94%;
+    --popover: 222 28% 12%;
+    --popover-foreground: 38 25% 94%;
+    --primary: 38 82% 55%;
+    --primary-foreground: 222 36% 10%;
+    --secondary: 220 22% 17%;
+    --secondary-foreground: 38 25% 94%;
+    --muted: 220 22% 16%;
+    --muted-foreground: 218 16% 68%;
+    --accent: 220 22% 18%;
+    --accent-foreground: 38 25% 94%;
+    --destructive: 0 68% 44%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 220 20% 21%;
+    --input: 220 20% 22%;
+    --ring: 38 82% 55%;
+
+    --gold: 40 86% 58%;
+    --gold-foreground: 222 36% 10%;
+    --gold-muted: 38 38% 16%;
+
+    --sidebar: 224 36% 7%;
+    --sidebar-foreground: 38 25% 93%;
+    --sidebar-muted: 218 16% 60%;
+    --sidebar-border: 220 22% 15%;
+    --sidebar-accent: 222 28% 13%;
+    --sidebar-active: 40 86% 58%;
+    --header: 222 30% 10%;
+    --header-border: 220 20% 18%;
+  }
+
+  /* Cusco Luxury Colonial Boutique Theme */
+  [data-theme="cusco"] {
+    --primary: 43 74% 49%;
+    --primary-foreground: 45 100% 96%;
+    --ring: 43 74% 49%;
+  }
+
+  /* Lima Executive Modern Theme */
+  [data-theme="lima"] {
+    --primary: 217 91% 52%;
+    --primary-foreground: 210 40% 98%;
+    --ring: 217 91% 52%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    @apply bg-amber-500/25 text-foreground;
+  }
+}
+
+/* Andean Atelier Boutique Surfaces */
+.hospitality-canvas {
+  background-color: hsl(var(--background));
+  background-image:
+    radial-gradient(at 12% 0%, hsl(var(--gold) / 0.08) 0px, transparent 52%),
+    radial-gradient(at 88% 8%, hsl(var(--primary) / 0.06) 0px, transparent 48%);
+}
+.dark .hospitality-canvas {
+  background-color: hsl(var(--background));
+  background-image:
+    radial-gradient(at 14% 0%, hsl(var(--gold) / 0.1) 0px, transparent 50%),
+    radial-gradient(at 88% 6%, hsl(218 65% 24% / 0.24) 0px, transparent 52%);
+}
+
+.sidebar-surface {
+  background-color: hsl(var(--sidebar));
+  background-image: linear-gradient(
+    180deg,
+    hsl(var(--sidebar)) 0%,
+    hsl(218 40% 9%) 100%
+  );
+}
+.dark .sidebar-surface {
+  background-color: hsl(var(--sidebar));
+  background-image: linear-gradient(
+    180deg,
+    hsl(var(--sidebar)) 0%,
+    hsl(224 40% 5%) 100%
+  );
+}
+
+.card-elevated {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / 0.85);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -12px rgba(15, 23, 42, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.dark .card-elevated {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 28px -12px rgba(0, 0, 0, 0.55);
+}
+.card-elevated:hover {
+  border-color: hsl(var(--gold) / 0.35);
+  box-shadow:
+    0 4px 10px -2px rgba(15, 23, 42, 0.07),
+    0 16px 32px -14px rgba(15, 23, 42, 0.18);
+}
+.dark .card-elevated:hover {
+  border-color: hsl(var(--gold) / 0.4);
+  box-shadow:
+    0 4px 12px -2px rgba(0, 0, 0, 0.45),
+    0 18px 36px -14px rgba(0, 0, 0, 0.7);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Shimmer Loading Animation */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.animate-shimmer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.1) 20%,
+    rgba(255, 255, 255, 0.25) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 2s infinite;
+}
+
+/* Glassmorphism Styles */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.dark .glass-panel {
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Print Ticket Formatting (80mm POS Thermal & A4) */
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .pos-ticket {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    font-family: monospace !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+}

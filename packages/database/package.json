@@ -1,0 +1,60 @@
+{
+  "name": "@hotel-pms/database",
+  "version": "1.0.0",
+  "description": "Database-per-Tenant and Control Plane persistence package for Hotel PMS",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./control": {
+      "types": "./client/control/index.d.ts",
+      "import": "./client/control/index.js",
+      "require": "./client/control/index.js"
+    },
+    "./tenant": {
+      "types": "./client/tenant/index.d.ts",
+      "import": "./client/tenant/index.js",
+      "require": "./client/tenant/index.js"
+    }
+  },
+  "scripts": {
+    "prisma:generate:control": "prisma generate --schema=prisma/schema.control.prisma",
+    "prisma:generate:tenant": "prisma generate --schema=prisma/schema.tenant.prisma",
+    "prisma:generate": "prisma generate --schema=prisma/schema.control.prisma && prisma generate --schema=prisma/schema.tenant.prisma",
+    "prisma:validate:control": "prisma validate --schema=prisma/schema.control.prisma",
+    "prisma:validate:tenant": "prisma validate --schema=prisma/schema.tenant.prisma",
+    "prisma:validate": "prisma validate --schema=prisma/schema.control.prisma && prisma validate --schema=prisma/schema.tenant.prisma",
+    "prisma:migrate:control": "prisma migrate dev --schema=prisma/schema.control.prisma",
+    "prisma:migrate:tenant": "prisma migrate dev --schema=prisma/schema.tenant.prisma",
+    "prisma:push:control": "prisma db push --schema=prisma/schema.control.prisma",
+    "prisma:push:tenant": "prisma db push --schema=prisma/schema.tenant.prisma",
+    "prisma:studio:control": "prisma studio --schema=prisma/schema.control.prisma",
+    "prisma:studio:tenant": "prisma studio --schema=prisma/schema.tenant.prisma",
+    "db:push:control": "prisma db push --schema=prisma/schema.control.prisma --accept-data-loss",
+    "db:push:tenant": "prisma db push --schema=prisma/schema.tenant.prisma --accept-data-loss",
+    "db:migrate:all": "ts-node -T scripts/migrate-all.ts",
+    "db:seed:control": "ts-node -T src/seed/seed.control.ts",
+    "db:seed:ubigeo": "ts-node -T src/seed/seed-ubigeo.ts",
+    "db:seed": "ts-node -T src/seed/seed.control.ts",
+    "db:reset:superadmin": "ts-node -T scripts/reset-clean-superadmin.ts",
+    "build": "pnpm run prisma:generate && tsc",
+    "clean": "rimraf dist client"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^3.0.0",
+    "@types/node": "^20.19.43",
+    "prisma": "^6.19.3",
+    "rimraf": "^6.1.4",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

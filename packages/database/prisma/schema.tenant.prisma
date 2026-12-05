@@ -1,0 +1,677 @@
+// ============================================================================
+// PMS DATA PLANE SCHEMA (Tenant Database - Database-per-Tenant)
+// Isolated database per hotel property: Rooms, Inventory, Dynamic Pricing,
+// Guests, Reservations, Folio billing, Payments, SUNAT e-Invoicing UBL 2.1,
+// Cash registers, and Tenant RBAC.
+// ============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("TENANT_DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../client/tenant"
+}
+
+// ----------------------------------------------------------------------------
+// Enums
+// ----------------------------------------------------------------------------
+
+enum RoomStatus {
+  CLEAN
+  DIRTY
+  INSPECTED
+  MAINTENANCE
+}
+
+enum MaintenanceType {
+  PREVENTIVE
+  CORRECTIVE
+  DEEP_CLEANING
+  PLUMBING
+  ELECTRICAL
+  OTHER
+}
+
+enum DocumentType {
+  DNI
+  RUC
+  PASSPORT
+  CE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+
+enum ReservationSource {
+  DIRECT
+  WEB
+  BOOKING_COM
+  AIRBNB
+  EXPEDIA
+  WALK_IN
+}
+
+enum FolioStatus {
+  OPEN
+  CLOSED
+}
+
+enum ChargeCategory {
+  ROOM
+  MINIBAR
+  RESTAURANT
+  LAUNDRY
+  OTHER
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  GATEWAY
+}
+
+enum PaymentGateway {
+  MERCADO_PAGO
+  CULQI
+  NIUBIZ
+  NONE
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum TipoComprobante {
+  FACTURA_01
+  BOLETA_03
+  NOTA_CREDITO_07
+  NOTA_DEBITO_08
+}
+
+enum CdrStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXCEPTION
+}
+
+enum TipoAfectacionIgv {
+  GRAVADO_10
+  EXONERADO_20
+}
+
+enum UnidadMedida {
+  NIU
+  ZZ
+}
+
+enum CashRegisterSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  INCOME
+  EXPENSE
+  WITHDRAWAL
+}
+
+enum TenantRole {
+  GERENTE
+  RECEPCIONISTA
+  HOUSEKEEPING
+  AUDITOR
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+// ----------------------------------------------------------------------------
+// Room Types & Room Inventory
+// ----------------------------------------------------------------------------
+
+model RoomType {
+  id                String   @id @default(uuid())
+  code              String   @unique
+  name              String
+  description       String?
+  base_capacity     Int      @default(1)
+  max_capacity      Int      @default(2)
+  base_price        Decimal  @db.Decimal(10, 2)
+  default_amenities Json?    @default("[]")
+  is_active         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  rooms             Room[]
+  dynamic_rates     DynamicRate[]
+  reservation_rooms ReservationRoom[]
+
+  @@map("room_types")
+}
+
+model Room {
+  id           String     @id @default(uuid())
+  room_type_id String
+  room_number  String     @unique
+  floor        Int        @default(1)
+  status       RoomStatus @default(CLEAN)
+  is_occupied  Boolean    @default(false)
+  is_active    Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  room_type         RoomType             @relation(fields: [room_type_id], references: [id], onDelete: Restrict)
+  maintenance_logs  RoomMaintenanceLog[]
+  reservation_rooms ReservationRoom[]
+
+  @@index([room_type_id])
+  @@index([status])
+  @@index([floor])
+  @@map("rooms")
+}
+
+model RoomMaintenanceLog {
+  id          String          @id @default(uuid())
+  room_id     String
+  user_id     String?
+  type        MaintenanceType
+  notes       String
+  started_at  DateTime        @default(now())
+  resolved_at DateTime?
+  created_at  DateTime        @default(now())
+
+  room Room        @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  user TenantUser? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([room_id])
+  @@index([user_id])
+  @@index([resolved_at])
+  @@map("room_maintenance_logs")
+}
+
+// ----------------------------------------------------------------------------
+// Dynamic Pricing, Seasons & Policies
+// ----------------------------------------------------------------------------
+
+model Season {
+  id               String   @id @default(uuid())
+  name             String
+  start_date       DateTime
+  end_date         DateTime
+  price_multiplier Decimal  @default(1.0) @db.Decimal(4, 2)
+  is_active        Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  dynamic_rates DynamicRate[]
+
+  @@map("seasons")
+}
+
+model DynamicRate {
+  id            String   @id @default(uuid())
+  room_type_id  String
+  season_id     String?
+  price         Decimal  @db.Decimal(10, 2)
+  start_date    DateTime
+  end_date      DateTime
+  min_stay_days Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  room_type RoomType @relation(fields: [room_type_id], references: [id], onDelete: Cascade)
+  season    Season?  @relation(fields: [season_id], references: [id], onDelete: SetNull)
+
+  @@index([room_type_id])
+  @@index([season_id])
+  @@index([room_type_id, start_date, end_date])
+  @@map("dynamic_rates")
+}
+
+model CancellationPolicy {
+  id                  String   @id @default(uuid())
+  name                String
+  description         String?
+  penalty_percentage  Decimal  @default(0.0) @db.Decimal(5, 2)
+  days_before_checkin Int      @default(1)
+  is_active           Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  reservations Reservation[]
+
+  @@map("cancellation_policies")
+}
+
+// ----------------------------------------------------------------------------
+// Guests (With Peru IGV Exemption for Foreigners support)
+// ----------------------------------------------------------------------------
+
+model Guest {
+  id                    String       @id @default(uuid())
+  document_type         DocumentType
+  document_number       String
+  first_name            String
+  last_name             String
+  paternal_last_name    String?      @db.VarChar(120)
+  maternal_last_name    String?      @db.VarChar(120)
+  company_name          String?      @db.VarChar(255)
+  trade_name            String?      @db.VarChar(255)
+  email                 String?
+  phone                 String?
+  nationality           String       @default("PER")
+  address               String?
+  is_foreign            Boolean      @default(false)
+  igv_exemption_status  Boolean      @default(false)
+  igv_exemption_doc_url String?
+  birth_date            DateTime?
+  created_at            DateTime     @default(now())
+  updated_at            DateTime     @updatedAt
+
+  reservations Reservation[]
+
+  @@unique([document_type, document_number])
+  @@index([email])
+  @@index([last_name, first_name])
+  @@map("guests")
+}
+
+// ----------------------------------------------------------------------------
+// Reservations & Stays
+// ----------------------------------------------------------------------------
+
+model Reservation {
+  id                     String            @id @default(uuid())
+  code                   String            @unique
+  guest_id               String
+  check_in_date          DateTime
+  check_out_date         DateTime
+  status                 ReservationStatus @default(PENDING)
+  adult_count            Int               @default(1)
+  child_count            Int               @default(0)
+  total_amount           Decimal           @db.Decimal(12, 2)
+  currency               String            @default("PEN") @db.VarChar(5)
+  igv_amount             Decimal           @default(0.0) @db.Decimal(12, 2)
+  is_igv_exempt          Boolean           @default(false)
+  source                 ReservationSource @default(DIRECT)
+  cancellation_policy_id String?
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+
+  guest               Guest               @relation(fields: [guest_id], references: [id], onDelete: Restrict)
+  cancellation_policy CancellationPolicy? @relation(fields: [cancellation_policy_id], references: [id], onDelete: SetNull)
+  reservation_rooms   ReservationRoom[]
+  folios              Folio[]
+
+  @@index([guest_id])
+  @@index([status])
+  @@index([check_in_date, check_out_date])
+  @@index([cancellation_policy_id])
+  @@map("reservations")
+}
+
+model ReservationRoom {
+  id             String    @id @default(uuid())
+  reservation_id String
+  room_id        String?
+  room_type_id   String
+  nightly_rate   Decimal   @db.Decimal(10, 2)
+  guest_names    Json?     @default("[]")
+  checked_in_at  DateTime?
+  checked_out_at DateTime?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  reservation Reservation @relation(fields: [reservation_id], references: [id], onDelete: Cascade)
+  room        Room?       @relation(fields: [room_id], references: [id], onDelete: SetNull)
+  room_type   RoomType    @relation(fields: [room_type_id], references: [id], onDelete: Restrict)
+
+  @@index([reservation_id])
+  @@index([room_id])
+  @@index([room_type_id])
+  @@map("reservation_rooms")
+}
+
+// ----------------------------------------------------------------------------
+// Folios, Extra Charges & Payments
+// ----------------------------------------------------------------------------
+
+model Folio {
+  id             String      @id @default(uuid())
+  reservation_id String
+  status         FolioStatus @default(OPEN)
+  currency       String      @default("PEN") @db.VarChar(5)
+  balance        Decimal     @default(0.0) @db.Decimal(12, 2)
+  total_charges  Decimal     @default(0.0) @db.Decimal(12, 2)
+  total_payments Decimal     @default(0.0) @db.Decimal(12, 2)
+  opened_at      DateTime    @default(now())
+  closed_at      DateTime?
+  created_at     DateTime    @default(now())
+  updated_at     DateTime    @updatedAt
+
+  reservation     Reservation     @relation(fields: [reservation_id], references: [id], onDelete: Cascade)
+  charges         FolioCharge[]
+  payments        Payment[]
+  sunat_documents SunatDocument[]
+
+  @@index([reservation_id])
+  @@index([status])
+  @@map("folios")
+}
+
+model FolioCharge {
+  id                 String         @id @default(uuid())
+  folio_id           String
+  category           ChargeCategory
+  description        String
+  quantity           Decimal        @default(1.0) @db.Decimal(10, 2)
+  unit_price         Decimal        @db.Decimal(12, 2)
+  total_price        Decimal        @db.Decimal(12, 2)
+  currency           String         @default("PEN") @db.VarChar(5)
+  exchange_rate      Decimal        @default(1.0) @db.Decimal(12, 6)
+  base_amount        Decimal?       @db.Decimal(12, 2)
+  igv_amount         Decimal        @default(0.0) @db.Decimal(12, 2)
+  is_exempt          Boolean        @default(false)
+  charged_by_user_id String?
+  created_at         DateTime       @default(now())
+
+  folio      Folio       @relation(fields: [folio_id], references: [id], onDelete: Cascade)
+  charged_by TenantUser? @relation(fields: [charged_by_user_id], references: [id], onDelete: SetNull)
+
+  @@index([folio_id])
+  @@index([charged_by_user_id])
+  @@map("folio_charges")
+}
+
+model Payment {
+  id                     String         @id @default(uuid())
+  folio_id               String
+  method                 PaymentMethod
+  gateway                PaymentGateway @default(NONE)
+  gateway_transaction_id String?
+  amount                 Decimal        @db.Decimal(12, 2)
+  currency               String         @default("PEN") @db.VarChar(5)
+  exchange_rate          Decimal        @default(1.0) @db.Decimal(12, 6)
+  base_currency          String         @default("PEN") @db.VarChar(5)
+  base_amount            Decimal?       @db.Decimal(12, 2)
+  status                 PaymentStatus  @default(PENDING)
+  metadata               Json?          @default("{}")
+  created_at             DateTime       @default(now())
+
+  folio Folio @relation(fields: [folio_id], references: [id], onDelete: Cascade)
+
+  @@index([folio_id])
+  @@index([gateway_transaction_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("payments")
+}
+
+// ----------------------------------------------------------------------------
+// Facturación Electrónica SUNAT (Perú UBL 2.1)
+// ----------------------------------------------------------------------------
+
+model SunatDocument {
+  id                   String          @id @default(uuid())
+  folio_id             String
+  tipo_comprobante     TipoComprobante
+  serie                String          @db.VarChar(10)
+  correlativo          Int
+  fecha_emision        DateTime        @default(now())
+  cliente_tipo_doc     DocumentType
+  cliente_num_doc      String          @db.VarChar(20)
+  cliente_denominacion String
+  cliente_direccion    String?
+  moneda               String          @default("PEN") @db.VarChar(5)
+  tipo_cambio          Decimal         @default(1.0) @db.Decimal(12, 6)
+  total_gravada        Decimal         @default(0.0) @db.Decimal(12, 2)
+  total_exonerada      Decimal         @default(0.0) @db.Decimal(12, 2)
+  total_igv            Decimal         @default(0.0) @db.Decimal(12, 2)
+  total_venta          Decimal         @db.Decimal(12, 2)
+  xml_hash             String?
+  cdr_status           CdrStatus       @default(PENDING)
+  cdr_code             String?
+  cdr_notes            String?
+  xades_signature      String?         @db.Text
+  qr_data              String?         @db.Text
+  pdf_url              String?
+  sunat_response       Json?
+  error_log            String?         @db.Text
+  created_at           DateTime        @default(now())
+
+  folio Folio               @relation(fields: [folio_id], references: [id], onDelete: Restrict)
+  items SunatDocumentItem[]
+
+  @@unique([tipo_comprobante, serie, correlativo])
+  @@index([folio_id])
+  @@index([cdr_status])
+  @@index([fecha_emision])
+  @@map("sunat_documents")
+}
+
+model SunatDocumentItem {
+  id                  String             @id @default(uuid())
+  document_id         String
+  codigo_producto     String
+  descripcion         String
+  cantidad            Decimal            @db.Decimal(10, 2)
+  unidad_medida       UnidadMedida       @default(NIU)
+  valor_unitario      Decimal            @db.Decimal(12, 4)
+  precio_unitario     Decimal            @db.Decimal(12, 4)
+  tipo_afectacion_igv TipoAfectacionIgv  @default(GRAVADO_10)
+  igv_monto           Decimal            @db.Decimal(12, 2)
+  total_item          Decimal            @db.Decimal(12, 2)
+
+  document SunatDocument @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
+  @@index([document_id])
+  @@map("sunat_document_items")
+}
+
+// ----------------------------------------------------------------------------
+// Cash Register (Caja Chica / Turnos)
+// ----------------------------------------------------------------------------
+
+model CashRegister {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  is_active Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions CashRegisterSession[]
+
+  @@map("cash_registers")
+}
+
+model CashRegisterSession {
+  id                      String                    @id @default(uuid())
+  cash_register_id        String
+  user_id                 String?
+  operator_name           String?                   @db.VarChar(150)
+  operator_email          String?                   @db.VarChar(255)
+  currency                String                    @default("PEN") @db.VarChar(5)
+  opening_amount          Decimal                   @db.Decimal(12, 2)
+  closing_amount          Decimal?                  @db.Decimal(12, 2)
+  expected_closing_amount Decimal?                  @db.Decimal(12, 2)
+  currency_totals         Json?                     @default("{}")
+  opened_at               DateTime                  @default(now())
+  closed_at               DateTime?
+  closing_notes           String?                   @db.VarChar(500)
+  status                  CashRegisterSessionStatus @default(OPEN)
+  created_at              DateTime                  @default(now())
+  updated_at              DateTime                  @updatedAt
+
+  cash_register CashRegister        @relation(fields: [cash_register_id], references: [id], onDelete: Restrict)
+  user          TenantUser?         @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  movements     CashMovement[]
+
+  @@index([cash_register_id])
+  @@index([user_id])
+  @@index([cash_register_id, status])
+  @@map("cash_register_sessions")
+}
+
+model CashMovement {
+  id            String           @id @default(uuid())
+  session_id    String
+  type          CashMovementType
+  category      String           @db.VarChar(60)
+  description   String           @db.VarChar(300)
+  reference     String?          @db.VarChar(100)
+  amount        Decimal          @db.Decimal(12, 2)
+  currency      String           @default("PEN") @db.VarChar(5)
+  exchange_rate Decimal          @default(1.0) @db.Decimal(12, 6)
+  base_currency String           @default("PEN") @db.VarChar(5)
+  base_amount   Decimal          @db.Decimal(12, 2)
+  user_id       String?
+  operator_name String?          @db.VarChar(150)
+  created_at    DateTime         @default(now())
+
+  session CashRegisterSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  user    TenantUser?         @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([session_id])
+  @@index([created_at])
+  @@index([type])
+  @@map("cash_movements")
+}
+
+// ----------------------------------------------------------------------------
+// Tenant IAM: Hotel Roles, Granular Permissions, Users & Audit Log
+// ----------------------------------------------------------------------------
+
+model HotelRole {
+  id              String     @id @default(uuid())
+  code            String     @unique @db.VarChar(60)
+  name            String     @db.VarChar(120)
+  description     String?    @db.VarChar(500)
+  base_role       TenantRole @default(RECEPCIONISTA)
+  hierarchy_level Int        @default(50)
+  color           String     @default("amber") @db.VarChar(30)
+  is_system       Boolean    @default(false)
+  is_active       Boolean    @default(true)
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
+
+  permissions HotelRolePermission[]
+  users       TenantUser[]
+
+  @@map("hotel_roles")
+}
+
+model HotelPermission {
+  id          String   @id @default(uuid())
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(40)
+  action      String   @db.VarChar(40)
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(300)
+  is_system   Boolean  @default(true)
+  created_at  DateTime @default(now())
+
+  roles          HotelRolePermission[]
+  user_overrides TenantUserPermission[]
+
+  @@index([module])
+  @@map("hotel_permissions")
+}
+
+model HotelRolePermission {
+  id            String @id @default(uuid())
+  role_id       String
+  permission_id String
+
+  role       HotelRole       @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission HotelPermission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@unique([role_id, permission_id])
+  @@index([role_id])
+  @@index([permission_id])
+  @@map("hotel_role_permissions")
+}
+
+model TenantUserPermission {
+  id            String           @id @default(uuid())
+  user_id       String
+  permission_id String
+  effect        PermissionEffect @default(ALLOW)
+  created_at    DateTime         @default(now())
+
+  user       TenantUser      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  permission HotelPermission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, permission_id])
+  @@index([user_id])
+  @@index([permission_id])
+  @@map("tenant_user_permissions")
+}
+
+model TenantUser {
+  id              String     @id @default(uuid())
+  email           String     @unique
+  password_hash   String
+  full_name       String
+  role            TenantRole
+  role_id         String?
+  phone           String?    @db.VarChar(30)
+  document_number String?    @db.VarChar(20)
+  job_title       String?    @db.VarChar(120)
+  department      String?    @db.VarChar(80)
+  shift_schedule  String?    @db.VarChar(60)
+  last_login_at       DateTime?
+  last_login_ip       String?    @db.VarChar(64)
+  password_changed_at DateTime?
+  theme_preference    String?    @db.VarChar(16)
+  is_active           Boolean    @default(true)
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
+
+  rbac_role              HotelRole?             @relation(fields: [role_id], references: [id], onDelete: SetNull)
+  direct_permissions     TenantUserPermission[]
+  maintenance_logs       RoomMaintenanceLog[]
+  folio_charges          FolioCharge[]
+  cash_register_sessions CashRegisterSession[]
+  cash_movements         CashMovement[]
+  audit_logs             TenantAuditLog[]
+
+  @@index([role_id])
+  @@map("tenant_users")
+}
+
+model TenantAuditLog {
+  id          String   @id @default(uuid())
+  user_id     String?
+  actor_email String?  @db.VarChar(255)
+  actor_name  String?  @db.VarChar(150)
+  ip_address  String?  @db.VarChar(64)
+  action      String
+  entity      String
+  entity_id   String?
+  details     Json?
+  created_at  DateTime @default(now())
+
+  user TenantUser? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([entity, entity_id])
+  @@index([created_at])
+  @@map("tenant_audit_logs")
+}
